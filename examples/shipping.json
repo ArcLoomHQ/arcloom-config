@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "revision": "orders-v1",
+  "profile": "shipping",
+  "limits": {
+    "steps": 4,
+    "tool_actions": 2
+  },
+  "context": {
+    "limit": 4096,
+    "reserve_output": 512,
+    "allocator": "dynamic",
+    "cache": "local"
+  }
+}
