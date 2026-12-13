@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "revision": "checked-v1",
+  "profile": "shipping",
+  "limits": {
+    "steps": 4,
+    "tool_actions": 2
+  },
+  "tree_limits": {
+    "steps": 5,
+    "tool_calls": 3
+  },
+  "access": {
+    "allow": [
+      "track_order"
+    ],
+    "deny": []
+  },
+  "state_store": {
+    "name": "json",
+    "options": {
+      "directory": "results/state"
+    }
+  },
+  "executor": "local",
+  "retry_policy": "transient",
+  "finish_checks": [
+    "tracking"
+  ],
+  "context": {
+    "limit": 4096,
+    "reserve_output": 512,
+    "allocator": "dynamic",
+    "cache": "local"
+  }
+}

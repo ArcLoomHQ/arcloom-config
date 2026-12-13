@@ -17,3 +17,6 @@ python -m unittest discover -s tests -v
 `with assemble(read(path), expected=read(lock)) as app:` 作用域内使用 `app.profile.build(trace).run(task)`。插件装配在实际运行时执行。检查模式验证选择器、工厂和声明的服务依赖，不启动领域工具。配方可加载已安装 Python 代码，仅接受可信文件。请从环境变量读取凭据。
 
 选择器可为名字或 `{"name":"demo","version":"1","options":{}}`。profile、plugins、strategy 沿用 arcloom.profiles、arcloom.plugins、arcloom.strategies，其余从 arcloom.components.字段名 加载 `Factory(slot, version, create)`。工厂使用关键字选项创建实例，装配中断或退出作用域时逆序关闭。也可在 Python 中用 `registry={("model", "demo"): Factory("model", "1", Echo)}` 注入。完整替换与回退示例见 [测试](tests/test_config.py)。
+
+
+[完整例子](examples/checked.json) 还需安装 arcloom-json-state、arcloom-retry。调用 `python -m arcloom_config examples/checked.json "Where is ORD-1001?"` 后核对本机 results/state 中的状态快照。已有选择器包括 loop 的 tools、single-tool，finish_checks 的 tracking、citation，executor 的 local 和独立包提供的 process，模型可通过 arcloom-router 选择 chat、routed-chat。可选包随使用端安装。context 选择带分页工具的卸载器时会注册读取工具，权限仍由 access 最终决定。

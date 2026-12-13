@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from arcloom import Plugin, Profile
-from arcloom.contracts import FinishCheck, RetryPolicy, Tool
+from arcloom.contracts import FinishCheck, Tool
 from arcloom.discovery import load_entry_point
 from arcloom.loops import ToolLoop
 from arcloom.services import Extension, LocalExecutor
@@ -188,6 +188,9 @@ def assemble(recipe, *, registry=None, expected=None):
             policy = stack.enter_context(ContextPipeline.from_config(data["context"]))
             versions.append(["context", "pipeline", policy.name])
             changes["context_policy"] = policy
+            reader = getattr(policy.offloader, "reader", None)
+            if reader is not None:
+                changes["plugins"] = (*changes.get("plugins", profile.plugins), reader())
         profile = replace(profile, **changes)
         host = profile.build()
         packages = {}

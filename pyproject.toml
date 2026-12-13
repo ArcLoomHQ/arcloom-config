@@ -8,7 +8,7 @@ version = "0.1.0"
 requires-python = ">=3.9"
 description = "Versioned profile assembly and configuration locks for ArcLoom"
 readme = "README.md"
-dependencies = ["arcloom>=0.1.5,<0.2"]
+dependencies = ["arcloom>=0.1.6,<0.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -18,3 +18,16 @@ arcloom-config = "arcloom_config.__main__:main"
 
 [project.optional-dependencies]
 examples = ["arcloom-shipping>=0.1.1,<0.2", "arcloom-documents>=0.1,<0.2", "arcloom-context>=0.1.1,<0.2"]
+
+[project.entry-points."arcloom.components.retry_policy"]
+transient = "arcloom_config.builtins:retry"
+
+[project.entry-points."arcloom.components.state_store"]
+json = "arcloom_config.builtins:state"
+
+[project.entry-points."arcloom.components.loop"]
+single-tool = "arcloom_config.builtins:single"
+
+[project.entry-points."arcloom.components.finish_checks"]
+tracking = "arcloom_config.builtins:tracking"
+citation = "arcloom_config.builtins:citation"
