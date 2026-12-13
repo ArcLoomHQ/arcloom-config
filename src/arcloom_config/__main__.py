@@ -6,7 +6,7 @@ from pathlib import Path
 
 from arcloom.contracts import Task
 
-from . import assemble, read
+from . import assemble, read, read_lock
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     locks.add_argument("--lock", type=Path)
     args = parser.parse_args()
     try:
-        expected = read(args.lock) if args.lock else None
+        expected = read_lock(args.lock) if args.lock else None
         with assemble(read(args.config), expected=expected) as app:
             if args.save_lock:
                 with args.save_lock.open("x", encoding="utf8") as output:

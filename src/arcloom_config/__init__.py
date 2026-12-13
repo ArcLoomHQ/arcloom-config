@@ -55,6 +55,13 @@ def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
 
 
+def read_lock(path):
+    lock = read(path)
+    if not isinstance(lock, dict) or lock.get("schema") != 1:
+        raise ValueError("Invalid configuration lock")
+    return lock
+
+
 def _validate_json(value):
     if isinstance(value, dict):
         for key, item in value.items():

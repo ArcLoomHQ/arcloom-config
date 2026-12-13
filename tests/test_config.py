@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from arcloom import Plugin, Profile
 from arcloom.contracts import Decision, Reply, Task
-from arcloom_config import Factory, assemble, read
+from arcloom_config import Factory, assemble, read, read_lock
 
 
 class Echo:
@@ -65,6 +65,9 @@ class ConfigTests(unittest.TestCase):
             path.write_text('{"schema": 1, "schema": 2}', encoding="utf8")
             with self.assertRaises(ValueError):
                 read(path)
+            path.write_text("null", encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "lock"):
+                read_lock(path)
         with patch("arcloom_config.metadata.version", return_value="1.0"):
             with self.assertRaisesRegex(ValueError, "Package"):
                 with assemble(dict(self.base, requires={"addon": "2.0"}), registry=self.registry):
