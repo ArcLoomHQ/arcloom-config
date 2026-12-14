@@ -283,6 +283,11 @@ def preview(recipe, *, registry=None, allowed=None, approved=None):
         selectors.append([group, name])
     from .inventory import inventory
 
+    if approved is not None:
+        if not isinstance(approved, dict):
+            raise TypeError("Expected an approval map")
+        if allowed is None:
+            allowed = tuple(approved)
     packages, artifacts, owners = inventory(selectors, recipe, allowed)
     licenses = {key: metadata.distribution(key).metadata.get("License-Expression") for key in artifacts}
     evidence = {key: {"version": packages[key], "digest": digest, "license": licenses[key]}

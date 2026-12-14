@@ -41,3 +41,81 @@ def verify(recipe, task, check: Callable, *, registry=None, allowed=None):
                 raise ValueError("Plugin contract failed")
             identifiers.append(result.run_id)
     return lock
+
+
+def check_tool_plugin(plugin, call, accepts, *, released, providers=()):
+    """Exercise a trusted read-only plugin with real runs, using only public host APIs.
+
+    'released' checks that the plugin has no outstanding resources. The caller supplies
+    synthetic arguments, an isolated backend, and an assertion on each observation.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from arcloom import Plugin, Profile, ToolAccess
+    from arcloom.contracts import Reply, Task
+    from arcloom.plugins import resolve_plugins
+
+    class Abort(Exception):
+        pass
+
+    def fail(ctx):
+        raise Abort()
+
+    sentinel = Plugin("contract-abort", "1", fail)
+    plugins = (*providers, plugin)
+    subject = resolve_plugins(plugins)
+    if subject[-1].requires:
+        try:
+            resolve_plugins((subject[-1],))
+        except ValueError as error:
+            if "missing services" not in str(error):
+                raise
+        else:
+            raise AssertionError("Missing dependencies unexpectedly resolved")
+
+    class Exercise:
+        name = "contract"
+
+        def __init__(self, gate=None):
+            self.gate = gate
+
+        def step(self, run, stage):
+            if self.gate:
+                self.gate.wait(timeout=5)
+            run.call_tool(call)
+            return Reply("checked")
+
+    def run(*, deny=False, gate=None, broken=False):
+        # Resolve first to ensure the abort fixture is mounted after the subject.
+        profile = Profile("contract", strategy=Exercise(gate),
+                          plugins=(*subject, sentinel) if broken else subject,
+                          access=ToolAccess(deny=(call.name,) if deny else ()))
+        result = profile.build().run(Task("demo", "test"))
+        observed = result.state.history[-1]
+        if deny:
+            if result.tool_calls or not observed.failure or observed.failure.code != "tool_forbidden":
+                raise AssertionError("Denied tool was not blocked")
+        elif result.tool_calls != 1 or accepts(observed) is not True:
+            raise AssertionError("Unexpected plugin result")
+        return result.run_id
+
+    def clean():
+        if released() is not True:
+            raise AssertionError("Plugin did not release resources")
+
+    try:
+        run(broken=True)
+    except Abort:
+        clean()
+    else:
+        raise AssertionError("Failure probe did not abort")
+    ids = [run(deny=True), run(), run()]
+    clean()
+    gate = Barrier(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(run, gate=gate) for _ in range(2)]
+        ids.extend(job.result() for job in jobs)
+    clean()
+    if len(set(ids)) != 5:
+        raise AssertionError("Reused run identity")
+    return {"runs": len(ids), "calls": 4, "denied": 1, "aborted": 1}

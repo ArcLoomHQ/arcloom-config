@@ -2,7 +2,7 @@
 
 将带版本的 JSON 配方装配成 Profile，核对插件依赖，生成和验证配置锁。
 
-**Python 3.9+** · [版本 0.1.3](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+**Python 3.9+** · [版本 0.1.4](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
 
 ## 安装
 
@@ -71,6 +71,14 @@ python -m arcloom_config examples/documents.json "Can I return unopened items?"
 用 `read_recipe(path, {"limits": {"steps": 2}})` 读取配方。`extends` 指向同一入口目录树内的父 JSON，最多 32 层。沿父文件、当前文件、运行参数依次合并。预算、依赖、上下文和输入映射按键覆盖，列表及组件选择器整体替换。循环和越界路径在创建组件前被拒绝。CLI 同样走这个入口，锁文件仍用 `read_lock`。
 
 `"inputs": {"prompt": "prompt.md", "skill": "skills/demo/SKILL.md"}` 中的路径相对入口目录。每次装配重新读取原始字节计算摘要，锁只显示标签和指纹。只登记可信的只读输入。要锁定外部服务版本，另在模型配置中声明版本。`preview(recipe)["evidence"]` 记录选中组件与宿主的安装内容摘要、版本、许可。经独立审核后把批准表作为 `approved=` 参数交给 `assemble`，配合 `allowed=` 限定入口包名，传 `expected=` 核对完整锁。不得直接把运行时刚生成的表用作批准依据。校验针对安装目录，不能替代下载时的签名验证。旧锁应在旧版本保留，升级后审查差异再生成新锁。
+
+### 第三方工具插件自测
+
+`arcloom_config.contracts.check_tool_plugin(plugin, call, accepts, released=..., providers=...)` 在独立测试数据上装配一个只读工具插件。传入依赖提供者元组、核对观察值的函数及检查所有资源已释放的函数。它验证缺失依赖、后继装配异常、拒绝访问、两次顺序执行及两个同时存活的运行。[完整样例](tests/test_tool_contract.py)。测试会执行工具四次，须使用隔离的只读样例。
+
+### 从只读插件起步
+
+`from arcloom_config.scaffold import build_plugin` 后调用 `build_plugin(parent, "demo-notes")`，生成带 Apache-2.0 许可、入口、安装说明和并发契约测试的独立项目。`parent` 是已存在的开发目录。同名项目存在时拒绝写入。安装后从包目录外运行测试，才会验证安装的入口。模板不会创建远程仓库或上传发行包。
 
 ## 测试与验证
 
