@@ -11,8 +11,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Callable
 
-from arcloom import Plugin, Profile
-from arcloom.contracts import FinishCheck, Tool
+from arcloom import Plugin, Profile, ToolAccess, TreeLimits
+from arcloom.contracts import FinishCheck, Limits, Tool
 from arcloom.discovery import load_entry_point
 from arcloom.loops import ToolLoop
 from arcloom.services import Extension, LocalExecutor
@@ -103,6 +103,12 @@ def _validate(raw):
         limits = raw.get(key, {})
         if not isinstance(limits, dict) or any(type(n) is not int or n < 1 for n in limits.values()):
             raise ValueError(f"Invalid {key}")
+    try:
+        Limits(**raw.get("limits", {}))
+        TreeLimits(**raw.get("tree_limits", {}))
+        ToolAccess(**raw.get("access", {}))
+    except TypeError as error:
+        raise ValueError(str(error)) from error
     return json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -132,6 +138,8 @@ def _resolve(slot, selection, registry, stack, versions):
     if isinstance(entry, Factory):
         if entry.slot != slot or type(entry.api) is not int or entry.api != 1 or not entry.version:
             raise ValueError(f"Invalid factory contract for {slot}/{name}")
+        if spec.get("version", entry.version) != entry.version:
+            raise ValueError(f"Component version mismatch: {slot}/{name}")
         value = entry.create(**options)
         version = entry.version
         close = getattr(value, "close", None)
@@ -157,11 +165,87 @@ def _resolve(slot, selection, registry, stack, versions):
     return value
 
 
-@contextmanager
-def assemble(recipe, *, registry=None, expected=None):
-    """Bind a profile for the scope of the with block. Registry instances are caller-owned."""
+def overlay(*layers):
+    """Merge maps left to right. A selector or a list is replaced as a unit."""
+    merged = {}
+    for layer in layers:
+        if not isinstance(layer, dict):
+            raise TypeError("Expected a configuration layer")
+        for key, value in layer.items():
+            if key in ("limits", "tree_limits", "context", "requires") and isinstance(value, dict):
+                value = {**merged.get(key, {}), **value}
+            merged[key] = value
+    return json.loads(_validate(merged))
+
+
+def _choices(data):
+    for slot in ("profile", *_SINGLE, *_MULTI):
+        if slot not in data:
+            continue
+        for value in (data[slot] if slot in _MULTI else [data[slot]]):
+            yield slot, value
+    if "context" in data:
+        config = data["context"]
+        if not isinstance(config, dict):
+            raise ValueError("Expected context mapping")
+        limit, reserve = config.get("limit"), config.get("reserve_output")
+        if type(limit) is not int or type(reserve) is not int or not 0 < reserve < limit:
+            raise ValueError("Invalid context reservation")
+        for field, value in config.items():
+            if field in ("version", "limit", "reserve_output"):
+                continue
+            if field not in ("providers", "filters", "ranker", "retriever", "counter", "cache",
+                             "offloader", "compressor", "allocator", "assembler", "inspector"):
+                raise ValueError(f"Unknown context field {field}")
+            multiple = field in ("providers", "filters")
+            if multiple and not isinstance(value, list):
+                raise ValueError(f"Expected array for {field}")
+            for spec in value if multiple else [value]:
+                yield "context." + (field[:-1] if multiple else field), spec
+
+
+def preview(recipe, *, registry=None, allowed=None):
+    """Inspect declaration and installed metadata without importing selected plugins."""
     canonical = _validate(recipe)
-    data = json.loads(canonical)
+    selectors = []
+    for slot, entry in _choices(recipe):
+        spec = {"name": entry} if isinstance(entry, str) else entry
+        valid = {"name", "options"} if slot.startswith("context.") else {"name", "options", "version", "enabled"}
+        if (not isinstance(spec, dict) or set(spec) - valid or not isinstance(spec.get("name"), str)
+                or not spec["name"].strip() or not isinstance(spec.get("options", {}), dict)
+                or type(spec.get("enabled", True)) is not bool):
+            raise ValueError(f"Invalid {slot} selector")
+        if not spec.get("enabled", True):
+            if slot not in _MULTI:
+                raise ValueError("Only list components may be disabled")
+            continue
+        name = spec["name"]
+        group = "arcloom." + slot if slot.startswith("context.") else _GROUPS.get(slot, "arcloom.components." + slot)
+        key = (slot, name)
+        if key in (registry or {}) or key in (("executor", "local"), ("loop", "tools")):
+            group = "local"
+            component = (registry or {}).get(key)
+            if isinstance(component, Factory) and (component.slot != slot or component.api != 1
+                    or spec.get("version", component.version) != component.version):
+                raise ValueError(f"Component version mismatch: {slot}/{name}")
+        selectors.append([group, name])
+    from .inventory import inventory
+
+    packages, artifacts, owners = inventory(selectors, recipe, allowed)
+    return {"schema": 1, "revision": recipe["revision"], "config_sha256": sha256(canonical.encode()).hexdigest(),
+            "selectors": selectors, "packages": packages, "artifacts": artifacts, "owners": owners}
+
+
+@contextmanager
+def assemble(recipe, *, registry=None, expected=None, allowed=None):
+    """Bind a profile for the scope of the with block. Registry instances are caller-owned."""
+    data = json.loads(_validate(recipe))
+    digest = sha256(_validate(data).encode()).hexdigest()
+    if expected is not None and (not isinstance(expected, dict) or expected.get("config_sha256") != digest):
+        raise ValueError("Configuration lock mismatch")
+    plan = preview(data, registry=registry, allowed=allowed)
+    if expected is not None and any(expected.get(k) != v for k, v in plan.items()):
+        raise ValueError("Configuration lock mismatch")
     versions = []
     with ExitStack() as stack:
         def resolve(slot, spec):
@@ -183,8 +267,6 @@ def assemble(recipe, *, registry=None, expected=None):
         if "limits" in data:
             changes["limits"] = replace(profile.limits, **data["limits"])
         if "access" in data or "tree_limits" in data:
-            from arcloom import ToolAccess, TreeLimits
-
             if "access" in data:
                 changes["access"] = ToolAccess(**data["access"])
             if "tree_limits" in data:
@@ -200,14 +282,8 @@ def assemble(recipe, *, registry=None, expected=None):
                 changes["plugins"] = (*changes.get("plugins", profile.plugins), reader())
         profile = replace(profile, **changes)
         host = profile.build()
-        packages = {}
-        for dist in metadata.distributions():
-            name = dist.metadata.get("Name", "")
-            if name.lower().replace("_", "-").startswith("arcloom") or name in data.get("requires", {}):
-                packages[name] = dist.version
         lock = {
-            "schema": 1, "revision": data["revision"], "config_sha256": sha256(canonical.encode()).hexdigest(),
-            "components": versions, "packages": packages,
+            **plan, "components": versions,
             "plugins": [[p.name, p.version, p.api_version] for p in host.plugins],
             "tools": [[name, tool.version] for name, tool in host.tools.items()],
         }

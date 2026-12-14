@@ -2,7 +2,7 @@
 
 将带版本的 JSON 配方装配成 Profile，核对插件依赖，生成和验证配置锁。
 
-**Python 3.9+** · [版本 0.1.0](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+**Python 3.9+** · [版本 0.1.1](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
 
 ## 安装
 
@@ -37,6 +37,10 @@ v1 completed 1
 ```
 
 ## 使用说明
+
+### 升级配置锁
+
+`python -m arcloom_config examples/shipping.json --preview` 只查看元数据，不创建插件或请求模型。`overlay(base, override)` 按顺序合并额度等映射，选择器和数组整体替换。`assemble(..., allowed={"arcloom-shipping"})` 可限制已声明入口的发行包来源，显式 registry 由调用方信任。生产环境须另外限制依赖安装与执行权限。指纹追踪选中的包与无条件依赖，额外依赖用 requires 显式指定。旧锁在审核环境变化后另存新版，勿覆盖历史锁。
 
 以下命令分别用于保存锁、按锁运行和切换场景。
 

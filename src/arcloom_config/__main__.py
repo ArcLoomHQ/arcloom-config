@@ -6,7 +6,7 @@ from pathlib import Path
 
 from arcloom.contracts import Task
 
-from . import assemble, read, read_lock
+from . import assemble, preview, read, read_lock
 
 
 def main():
@@ -16,8 +16,12 @@ def main():
     locks = parser.add_mutually_exclusive_group()
     locks.add_argument("--save-lock", type=Path)
     locks.add_argument("--lock", type=Path)
+    locks.add_argument("--preview", action="store_true", help="Show metadata before executing any factory")
     args = parser.parse_args()
     try:
+        if args.preview:
+            print(json.dumps(preview(read(args.config)), indent=2))
+            return 0
         expected = read_lock(args.lock) if args.lock else None
         with assemble(read(args.config), expected=expected) as app:
             if args.save_lock:
