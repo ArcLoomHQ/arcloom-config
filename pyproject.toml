@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "arcloom-config"
-version = "0.1.1"
+version = "0.1.2"
 requires-python = ">=3.9"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 description = "Versioned profile assembly and configuration locks for ArcLoom"
 readme = "README.md"
-dependencies = ["arcloom>=0.1.7,<0.2"]
+dependencies = ["arcloom>=0.1.8,<0.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -19,7 +19,7 @@ where = ["src"]
 arcloom-config = "arcloom_config.__main__:main"
 
 [project.optional-dependencies]
-examples = ["arcloom-shipping>=0.1.1,<0.2", "arcloom-documents>=0.1,<0.2", "arcloom-context>=0.1.1,<0.2"]
+examples = ["arcloom-shipping>=0.1.1,<0.2", "arcloom-documents>=0.1,<0.2", "arcloom-context>=0.1.3,<0.2"]
 
 [project.entry-points."arcloom.components.retry_policy"]
 transient = "arcloom_config.builtins:retry"
@@ -33,3 +33,6 @@ single-tool = "arcloom_config.builtins:single"
 [project.entry-points."arcloom.components.finish_checks"]
 tracking = "arcloom_config.builtins:tracking"
 citation = "arcloom_config.builtins:citation"
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "README.md" }, { file = "LICENSE" }, { file = "src/**/*.py" }, { file = "src/**/*.html" }, { file = "src/**/*.md" }]
