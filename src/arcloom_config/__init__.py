@@ -192,7 +192,7 @@ def _choices(data):
         if type(limit) is not int or type(reserve) is not int or not 0 < reserve < limit:
             raise ValueError("Invalid context reservation")
         for field, value in config.items():
-            if field in ("version", "limit", "reserve_output"):
+            if field in ("version", "limit", "reserve_output", "explain"):
                 continue
             if field not in ("providers", "filters", "ranker", "retriever", "counter", "cache",
                              "offloader", "compressor", "allocator", "assembler", "inspector"):

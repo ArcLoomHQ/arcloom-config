@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "ArcLoom profile recipe",
+  "required": [
+    "schema",
+    "revision",
+    "profile"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": [
+        "limit",
+        "reserve_output"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "reserve_output": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "explain": {
+          "type": "boolean"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tool_attempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tool_actions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "strategy_steps": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "tree_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "profile": {
+      "$ref": "#/$defs/selector"
+    },
+    "model": {
+      "$ref": "#/$defs/selector"
+    },
+    "executor": {
+      "$ref": "#/$defs/selector"
+    },
+    "loop": {
+      "$ref": "#/$defs/selector"
+    },
+    "strategy": {
+      "$ref": "#/$defs/selector"
+    },
+    "context_builder": {
+      "$ref": "#/$defs/selector"
+    },
+    "state_store": {
+      "$ref": "#/$defs/selector"
+    },
+    "retry_policy": {
+      "$ref": "#/$defs/selector"
+    },
+    "context_policy": {
+      "$ref": "#/$defs/selector"
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/selector"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/selector"
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/selector"
+      }
+    },
+    "finish_checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/selector"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "not": {
+        "required": [
+          "loop",
+          "strategy"
+        ]
+      }
+    },
+    {
+      "not": {
+        "required": [
+          "context",
+          "context_policy"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "selector": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "options": {
+              "type": "object"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

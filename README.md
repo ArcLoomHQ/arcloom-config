@@ -38,6 +38,12 @@ v1 completed 1
 
 ## 使用说明
 
+`Rollout` 位于 arcloom_config.rollout。install 先完成候选验证，再切换新请求。正在使用的 lease 仍持有旧版，最后一个使用者退出后才关闭资源。传入旧配方及其锁可回退。close(timeout) 停止接收新请求并等待已有租约，超时返回 False。阻塞清理回调仍需自行限制耗时。
+
+### 开发者自查
+
+编辑器可关联 [schema.json](schema.json) 进行初步检查。扩展包通过 `arcloom_config.contracts.verify(recipe, task, check)` 在相同锁下执行两次，验证运行编号、完整事件序列与业务断言。只对可重复的测试环境运行。Prompt 将可信策略、场景说明与原任务指令分层保存，digest 可纳入实验版本，不改变用户问题。
+
 ### 升级配置锁
 
 `python -m arcloom_config examples/shipping.json --preview` 只查看元数据，不创建插件或请求模型。`overlay(base, override)` 按顺序合并额度等映射，选择器和数组整体替换。`assemble(..., allowed={"arcloom-shipping"})` 可限制已声明入口的发行包来源，显式 registry 由调用方信任。生产环境须另外限制依赖安装与执行权限。指纹追踪选中的包与无条件依赖，额外依赖用 requires 显式指定。旧锁在审核环境变化后另存新版，勿覆盖历史锁。
