@@ -55,7 +55,9 @@ def inventory(selectors, recipe, allowed):
         if name.startswith("arcloom") or name in owners.values():
             digest = sha256()
             for path in sorted(dist.files or (), key=str):
-                if path.suffix not in (".py", ".json", ".md", ".html") or ".." in path.parts:
+                if (".." in path.parts or path.is_absolute() or "__pycache__" in path.parts or
+                        path.name in {"INSTALLER", "RECORD", "REQUESTED", "direct_url.json", "uv_cache.json"} or
+                        path.suffix == ".pyc"):
                     continue
                 if not path.locate().is_file():
                     if getattr(path, "hash", None):

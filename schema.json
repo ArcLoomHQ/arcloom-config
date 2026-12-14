@@ -2,11 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "title": "ArcLoom profile recipe",
-  "required": [
-    "schema",
-    "revision",
-    "profile"
-  ],
   "additionalProperties": false,
   "properties": {
     "schema": {
@@ -160,6 +155,20 @@
       "items": {
         "$ref": "#/$defs/selector"
       }
+    },
+    "extends": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9_.-]{1,64}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "allOf": [
@@ -211,5 +220,19 @@
         }
       ]
     }
-  }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "schema",
+        "revision",
+        "profile"
+      ]
+    },
+    {
+      "required": [
+        "extends"
+      ]
+    }
+  ]
 }

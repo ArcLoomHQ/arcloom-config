@@ -24,7 +24,7 @@ _SINGLE = {
 }
 _MULTI = {"plugins": Plugin, "tools": Tool, "extensions": Extension, "finish_checks": FinishCheck}
 _GROUPS = {"profile": "arcloom.profiles", "plugins": "arcloom.plugins", "strategy": "arcloom.strategies"}
-_FIELDS = {"schema", "revision", "profile", "requires", "limits", "context", "access", "tree_limits",
+_FIELDS = {"inputs", "schema", "revision", "profile", "requires", "limits", "context", "access", "tree_limits",
            *_SINGLE, *_MULTI}
 
 
@@ -53,6 +53,58 @@ def _unique(pairs):
 
 def read(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=_unique)
+
+
+class _Recipe(dict):
+    """Keep the trusted filesystem root out of the portable configuration digest."""
+
+
+def _within(root, relative):
+    if not isinstance(relative, str) or not relative or Path(relative).anchor:
+        raise ValueError("Expected a relative file name")
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError("Missing file or path outside recipe directory")
+    return path
+
+
+def read_recipe(path, *overrides):
+    """Read a bounded single-parent hierarchy. Input files are relative to the entry directory."""
+    path = Path(path).resolve(strict=True)
+    root, seen, layers = path.parent, set(), []
+    while True:
+        if path in seen or len(seen) >= 32:
+            raise ValueError("Recipe cycle or more than 32 layers")
+        seen.add(path)
+        layer = read(path)
+        if not isinstance(layer, dict):
+            raise ValueError("Expected a recipe object")
+        layers.append(layer)
+        if "extends" not in layer:
+            break
+        parent = layer.pop("extends")
+        if not isinstance(parent, str) or not parent or Path(parent).anchor:
+            raise ValueError("Expected a relative parent")
+        path = _within(root, str(path.parent.relative_to(root) / parent))
+    recipe = _Recipe(overlay(*reversed(layers), *overrides))
+    recipe.directory = root
+    return recipe
+
+
+def _inputs(recipe):
+    paths = recipe.get("inputs", {})
+    if not isinstance(paths, dict) or (paths and not isinstance(recipe, _Recipe)):
+        raise ValueError("Use read_recipe for external inputs")
+    result = {}
+    for label, relative in paths.items():
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", label):
+            raise ValueError("Invalid input label")
+        digest = sha256()
+        with _within(recipe.directory, relative).open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        result[label] = digest.hexdigest()
+    return result
 
 
 def read_lock(path):
@@ -172,7 +224,7 @@ def overlay(*layers):
         if not isinstance(layer, dict):
             raise TypeError("Expected a configuration layer")
         for key, value in layer.items():
-            if key in ("limits", "tree_limits", "context", "requires") and isinstance(value, dict):
+            if key in ("limits", "tree_limits", "context", "requires", "inputs") and isinstance(value, dict):
                 value = {**merged.get(key, {}), **value}
             merged[key] = value
     return json.loads(_validate(merged))
@@ -204,7 +256,7 @@ def _choices(data):
                 yield "context." + (field[:-1] if multiple else field), spec
 
 
-def preview(recipe, *, registry=None, allowed=None):
+def preview(recipe, *, registry=None, allowed=None, approved=None):
     """Inspect declaration and installed metadata without importing selected plugins."""
     canonical = _validate(recipe)
     selectors = []
@@ -232,18 +284,26 @@ def preview(recipe, *, registry=None, allowed=None):
     from .inventory import inventory
 
     packages, artifacts, owners = inventory(selectors, recipe, allowed)
+    licenses = {key: metadata.distribution(key).metadata.get("License-Expression") for key in artifacts}
+    evidence = {key: {"version": packages[key], "digest": digest, "license": licenses[key]}
+                for key, digest in artifacts.items()}
+    if approved is not None:
+        if any(pkg not in evidence for pkg in owners.values()) or any(
+                not record["license"] or approved.get(pkg) != record for pkg, record in evidence.items()):
+            raise PermissionError("Component digest, license or version is not approved")
     return {"schema": 1, "revision": recipe["revision"], "config_sha256": sha256(canonical.encode()).hexdigest(),
+            "inputs": _inputs(recipe), "evidence": evidence,
             "selectors": selectors, "packages": packages, "artifacts": artifacts, "owners": owners}
 
 
 @contextmanager
-def assemble(recipe, *, registry=None, expected=None, allowed=None):
+def assemble(recipe, *, registry=None, expected=None, allowed=None, approved=None):
     """Bind a profile for the scope of the with block. Registry instances are caller-owned."""
     data = json.loads(_validate(recipe))
     digest = sha256(_validate(data).encode()).hexdigest()
     if expected is not None and (not isinstance(expected, dict) or expected.get("config_sha256") != digest):
         raise ValueError("Configuration lock mismatch")
-    plan = preview(data, registry=registry, allowed=allowed)
+    plan = preview(recipe, registry=registry, allowed=allowed, approved=approved)
     if expected is not None and any(expected.get(k) != v for k, v in plan.items()):
         raise ValueError("Configuration lock mismatch")
     versions = []
