@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
-import json
 from pathlib import Path
 import secrets
 import webbrowser
@@ -13,7 +12,7 @@ from uuid import uuid4
 
 from arcloom.contracts import Task
 
-from . import _unique
+from . import parse_json
 from .catalog import canonical, digest
 from .releases import Conflict
 
@@ -136,7 +135,7 @@ class _Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 1 <= size <= 65536 or self.headers.get_content_type() != "application/json":
                 raise ValueError("Invalid size or content type")
-            payload = json.loads(self.rfile.read(size).decode("utf-8"), object_pairs_hook=_unique)
+            payload = parse_json(self.rfile.read(size).decode("utf-8"))
             result = self.server.workspace.handle(payload)
         except Conflict:
             return self._send(409, {"error": "stale"})

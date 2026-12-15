@@ -5,25 +5,16 @@ from __future__ import annotations
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
-from hashlib import sha256
-import json
 import re
 from typing import Optional
 
 from arcloom.host import Defaults
 
-from . import Assembly, _MULTI, _SINGLE, _unique, _validate, assemble, overlay, preview
+from . import (Assembly, COMPONENT_SLOTS, assemble, canonical_json as canonical, json_digest as digest,
+               overlay, parse_json, preview, validate_recipe)
 
 
 API = "arcloom/harness-v1"
-
-
-def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
-
-
-def digest(value):
-    return sha256(canonical(value).encode("utf-8")).hexdigest()
 
 
 def _key(value):
@@ -90,7 +81,7 @@ class Catalog:
             if (pair in self._presets or not isinstance(preset.label, str) or not preset.label.strip()
                     or not isinstance(preset.description, str)):
                 raise ValueError("Expected a unique named preset version")
-            _validate(preset.recipe)
+            validate_recipe(preset.recipe)
             if preset.recipe.get("inputs"):
                 raise ValueError("Bind file-backed assets in a trusted application factory")
             settings = _index(preset.settings, Setting)
@@ -102,7 +93,7 @@ class Catalog:
                 owned = set()
                 for choice in choices.values():
                     patch = choice.patch
-                    if not isinstance(patch, dict) or set(patch) - {*_SINGLE, *_MULTI, "context"}:
+                    if not isinstance(patch, dict) or set(patch) - COMPONENT_SLOTS:
                         raise ValueError("A choice must select components only")
                     overlay(preset.recipe, patch)
                     owned.update(patch)
@@ -157,7 +148,7 @@ class Catalog:
 
     def loads(self, text):
         """Read a complete definition, rejecting duplicate names and unknown fields."""
-        doc = json.loads(text, object_pairs_hook=_unique)
+        doc = parse_json(text)
         self._compile(doc)
         return doc
 

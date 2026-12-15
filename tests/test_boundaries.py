@@ -74,3 +74,20 @@ class Boundaries(unittest.TestCase):
             with config.assemble(recipe, registry=self.registry, expected=partial):
                 self.fail()
         self.assertEqual(closed, ["storage", "executor"])
+
+    def test_selection_errors_stop_before_earlier_factories(self):
+        touched = []
+        self.registry["profile", "desk"] = config.Factory("profile", "1", lambda: touched.append(True))
+        self.registry["executor", "wrong"] = config.Factory("executor", "1", object, api=True)
+        for spec in ({"name": "local", "version": "99"}, "wrong", {"name": "other", "enabled": 1}):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                with config.assemble(dict(self.recipe, executor=spec), registry=self.registry):
+                    self.fail()
+        self.assertFalse(touched)
+
+    def test_public_json_helpers_preserve_unicode_and_reject_ambiguous_inputs(self):
+        self.assertEqual(config.canonical_json({"b": 1, "a": "茶"}), '{"a":"茶","b":1}')
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            config.parse_json('{"a":{"field": 1,"field":2}}')
+        with self.assertRaises(ValueError):
+            config.canonical_json({"number": float("nan")})
