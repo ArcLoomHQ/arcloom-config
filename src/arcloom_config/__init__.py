@@ -327,7 +327,7 @@ def assemble(recipe, *, registry=None, expected=None, allowed=None, approved=Non
                 changes[slot] = tuple(part for part in parts if part is not None)
         if "strategy" in changes:
             changes["loop"] = None
-        if "loop" in changes:
+        elif "loop" in changes:
             changes["strategy"] = None
         if "limits" in data:
             changes["limits"] = replace(profile.limits, **data["limits"])

@@ -72,3 +72,19 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Package"):
                 with assemble(dict(self.base, requires={"addon": "2.0"}), registry=self.registry):
                     pass
+
+    def test_explicit_strategy_replaces_loop_without_clearing_itself(self):
+        from arcloom.loops import ToolLoop
+
+        class Direct:
+            name = "direct"
+
+            def step(self, run, stage):
+                return Reply("selected")
+
+        registry = {("profile", "base"): Profile("base", Echo(), loop=ToolLoop()),
+                    ("strategy", "direct"): Direct()}
+        with assemble(dict(self.base, strategy="direct"), registry=registry) as app:
+            self.assertIsNone(app.profile.loop)
+            result = app.profile.build().run(Task("t", "question"))
+            self.assertEqual((result.answer, result.steps, result.strategy_steps), ("selected", 0, 1))
