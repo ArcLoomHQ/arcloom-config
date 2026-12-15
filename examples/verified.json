@@ -1,0 +1,8 @@
+{
+  "apiVersion": "arcloom/harness-v1",
+  "harness": "verified",
+  "version": "1",
+  "choices": {
+    "retry": "once"
+  }
+}

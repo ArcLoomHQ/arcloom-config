@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArcLoom Studio</title>
+<link rel="icon" href="/arcloom.png">
+<link rel="stylesheet" href="/studio.css">
+<script defer src="/studio.js"></script>
+</head>
+<body>
+<header><div class="frame bar">
+  <div class="brand"><img src="/arcloom.png" alt="">ArcLoom <span>Studio</span></div>
+  <div class="actions"><span id="role" class="tag">本地工作区</span><button class="subtle" id="refresh">刷新版本</button></div>
+</div></header>
+<main class="frame">
+  <section class="intro"><div><div class="eyebrow">ARCLOOM &nbsp; / &nbsp; WORKSPACE</div>
+    <h1 id="title">正在连接工作区</h1><p id="help"></p></div>
+    <div class="live" id="active"></div>
+  </section>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div class="grid" id="panels" hidden>
+    <section class="panel" id="builder" hidden>
+      <div class="row"><h2>装配方案</h2><button class="link" id="reset">恢复发布配置</button></div>
+      <div id="presets" class="options" role="group" aria-label="选择执行方案"></div>
+      <div id="settings"></div>
+      <div id="preview" class="meta"></div>
+      <details id="definition"><summary>配置文件 · JSON</summary>
+        <textarea spellcheck="false" id="code" aria-label="配置 JSON"></textarea>
+        <div class="actions"><button class="secondary" id="import">应用 JSON</button>
+        <button class="secondary" id="save">导出配置</button></div>
+      </details>
+      <div class="actions split"><button class="secondary" id="search">搜索候选</button>
+        <button class="primary" id="propose">提交评测</button></div>
+    </section>
+    <section class="panel" id="runner">
+      <div class="row"><h2>运行任务</h2><span class="meta" id="target"></span></div>
+      <form id="run"><label for="request">输入请求</label>
+      <textarea id="request" required maxlength="4000" rows="3" placeholder="输入一条任务"></textarea>
+      <div class="actions end"><button type="button" id="trial" class="secondary" hidden>试跑当前草稿</button>
+        <button class="primary" type="submit">运行发布版</button></div></form>
+      <div id="output" hidden><div class="row"><h3>答复</h3><span id="status" class="tag"></span></div>
+        <p id="answer"></p><div class="stats" id="stats"></div>
+        <details><summary>运行轨迹</summary><p id="runid" class="meta"></p><ol id="timeline"></ol></details>
+      </div>
+      <div class="empty" id="empty">运行后可以在这里核对答复、调用次数和执行轨迹。</div>
+    </section>
+  </div>
+  <section id="reviews" class="panel wide" hidden>
+    <div class="row"><h2>候选评测</h2><span class="meta">只比较当前版本的候选</span></div>
+    <div id="scores"></div>
+  </section>
+  <section id="history" class="panel wide" hidden>
+    <div class="row"><h2>发布记录</h2><span class="meta">回退会创建新的代次</span></div>
+    <div id="versions"></div>
+  </section>
+  <footer>ArcLoom Studio &nbsp; / &nbsp; 本机工作区 · 请勿分享启动链接</footer>
+</main>
+<dialog id="confirm"><h2 id="confirmTitle"></h2><p id="confirmBody"></p>
+  <div class="actions end"><button id="cancel" class="secondary">取消</button>
+  <button id="accept" class="primary">确认</button></div>
+</dialog>
+</body></html>
