@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 
 from arcloom.contracts import Task
-from arcloom_config.releases import Conflict
+from arcloom_management import Conflict
 from harness_desk import desk, experiment
 
 

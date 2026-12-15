@@ -11,8 +11,7 @@ from arcloom.control import RunStopped
 from arcloom.managed import Service
 from arcloom.ports import Call, Driver, Finish, Value
 from arcloom_config.builtins import retry as transient
-from arcloom_config.catalog import Catalog, Choice, Preset, Setting
-from arcloom_config.releases import Comparison, Releases
+from arcloom_management import Catalog, Choice, Comparison, Preset, Releases, Setting
 from arcloom_evals import Case, ControlPolicy, Evaluation
 from arcloom_shipping import SHIPPING_PROFILE, ShippingModel, shipping_tool
 
@@ -129,5 +128,5 @@ def desk(path):
 
 
 if __name__ == "__main__":
-    from arcloom_config.studio import main
+    from arcloom_server.studio import main
     main(desk, title="订单服务台", example="请查询 ORD-1001 的物流状态")

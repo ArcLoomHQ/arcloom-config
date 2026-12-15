@@ -15,9 +15,6 @@ dependencies = ["arcloom>=0.1.15,<0.2"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-arcloom_config = ["studio.html", "studio.css", "studio.js", "arcloom.png"]
-
 [project.scripts]
 arcloom-config = "arcloom_config.__main__:main"
 
@@ -38,4 +35,4 @@ tracking = "arcloom_config.builtins:tracking"
 citation = "arcloom_config.builtins:citation"
 
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "README.md" }, { file = "LICENSE" }, { file = "src/**/*.py" }, { file = "src/**/*.html" }, { file = "src/**/*.css" }, { file = "src/**/*.js" }, { file = "src/**/*.png" }, { file = "src/**/*.md" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "README.md" }, { file = "LICENSE" }, { file = "src/**/*.py" }, { file = "src/**/*.md" }]
