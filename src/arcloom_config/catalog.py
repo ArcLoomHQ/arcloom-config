@@ -186,9 +186,9 @@ class Catalog:
             # Different presets may deliberately share one recipe. Do not exchange checkpoints.
             yield Assembly(replace(profile, name=profile.name + "/" + digest(plan)), plan)
 
-    def lock(self, document):
+    def lock(self, document, *, expected=None):
         """Build and immediately release the selected components, returning a portable lock."""
-        with self.open(document) as app:
+        with self.open(document, expected=expected) as app:
             return app.lock
 
     def run(self, document, task, *, expected=None, trace=None, **options):
