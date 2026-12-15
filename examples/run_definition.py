@@ -23,6 +23,7 @@ def main():
         expected = read_lock(args.lock) if args.lock else None
         with catalog.open(doc, expected=expected) as app:
             if args.save_lock:
+                args.save_lock.parent.mkdir(parents=True, exist_ok=True)
                 with args.save_lock.open("x", encoding="utf-8") as output:
                     json.dump(app.lock, output, ensure_ascii=False, indent=2)
             result = app.profile.build().run(Task("desk", args.request), control=controls())

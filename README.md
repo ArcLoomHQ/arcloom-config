@@ -1,12 +1,12 @@
 # arcloom-config
 
-将带版本的 JSON 配方装配成 Profile，核对插件依赖，生成和验证配置锁。
+将带版本的 JSON 配方装配成 Profile。通过 Python SDK 和本机 Studio 选择已登记的 Harness，评测候选，按锁发布或回退。
 
-**Python 3.9+** · [版本 0.1.4](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
+**Python 3.9+** · [版本 0.1.5](pyproject.toml) · [源码](src/) · [ArcLoom 内核](https://github.com/ArcLoomHQ/arcloom) · [Apache-2.0](LICENSE)
 
 ## 安装
 
-在 [ArcLoomHQ](https://github.com/ArcLoomHQ) 下检出以下依赖仓库，与本仓库放在同一级目录。安装命令包含下方示例和测试所需的本地组件。
+需要 ArcLoom 0.1.15 及以上的 0.1 系列。在 [ArcLoomHQ](https://github.com/ArcLoomHQ) 下检出以下依赖仓库，与本仓库放在同一级目录。安装命令包含下方示例和测试所需的本地组件。
 
 [arcloom](https://github.com/ArcLoomHQ/arcloom)、[arcloom-shipping](https://github.com/ArcLoomHQ/arcloom-shipping)、[arcloom-single-tool](https://github.com/ArcLoomHQ/arcloom-single-tool)、[arcloom-documents](https://github.com/ArcLoomHQ/arcloom-documents)、[arcloom-context](https://github.com/ArcLoomHQ/arcloom-context)、[arcloom-json-state](https://github.com/ArcLoomHQ/arcloom-json-state)、[arcloom-retry](https://github.com/ArcLoomHQ/arcloom-retry)
 
@@ -79,6 +79,79 @@ python -m arcloom_config examples/documents.json "Can I return unopened items?"
 ### 从只读插件起步
 
 `from arcloom_config.scaffold import build_plugin` 后调用 `build_plugin(parent, "demo-notes")`，生成带 Apache-2.0 许可、入口、安装说明和并发契约测试的独立项目。`parent` 是已存在的开发目录。同名项目存在时拒绝写入。安装后从包目录外运行测试，才会验证安装的入口。模板不会创建远程仓库或上传发行包。
+
+### 0.1.5 · 同一份定义用于配置、SDK 和本机 Studio
+
+原有 `schema=1` 配方继续可用。新版本修正了用 `strategy` 替换旧循环时丢弃策略的问题。升级后应重新审查并生成锁。下面的 [Catalog](src/arcloom_config/catalog.py) 把可以交给业务人员的有限选择与开发者维护的配方分开。
+
+```python
+import json
+from arcloom.contracts import Task
+from arcloom_config.catalog import Catalog, Choice, Preset, Setting
+
+retry = Setting("retry", "临时故障", (
+    Choice("off", "直接失败", {}),
+    Choice("once", "允许重试一次", {"retry_policy": "transient"}),
+))
+base = {"schema": 1, "revision": "orders-1", "profile": "shipping"}
+catalog = Catalog([Preset("desk", "1", "查单", base, (retry,))])
+doc = catalog.select("desk", "1", retry="once")
+loaded = catalog.loads(json.dumps(doc))
+lock = catalog.lock(loaded)
+result = catalog.run(loaded, Task("a", "Where is ORD-1001?"), expected=lock)
+print(result.status, result.tool_calls, lock["definition"] == doc)
+```
+
+```text
+completed 1 True
+```
+
+- 每个 `Preset` 按名称和版本唯一登记。每个 `Setting` 的第一项是默认选项。受信的 `Choice.patch` 只能设置组件，不能从页面传入授权、预算、文件路径或导入路径。不同设置不得争用同一位置。提交的定义必须包含全部选择。候选可切换到目录里的其他方案，所以一个工作区只登记允许该人群试用的方案。
+- `registry=` 可传入现有的 Profile 或工厂。受管驱动在可信代码中用 `Managed` 绑定后再登记。`defaults=` 接受 `arcloom.host.Defaults`。发行包限制沿用 `allowed=` 和 `approved=`。依赖外部包的本地工厂需要在配方的 `requires` 中列出依赖版本。修改调用方持有的实现、权限规则或判分条件时，分别更新实现版本、策略修订和评测修订。
+- `catalog.preview(doc)` 只查声明与安装信息。`catalog.open(doc, expected=lock)` 在 `with` 范围内提供 `Assembly`，退出时关闭资源。锁包括定义、登记摘要、原装配锁和实际宿主指纹。`catalog.run` 可传递 `control`、`trace` 和检查点选项。锁由可信端保管。摘要用于比对内容，不能证明签名或授权。
+
+### 运行订单工作区
+
+先按本页安装同级依赖，再安装 [arcloom-evals 0.1.3](https://github.com/ArcLoomHQ/arcloom-evals/tree/cc62579cfd9bff4d30f7361d9dbb5403e4232bc0)。它只供这个示例使用，内核和配置包都不导入评测器。下文假设评测仓库与本包位于同一级目录。演示不使用密钥或付费接口。
+
+```shell
+python -m pip install ../arcloom-evals
+python examples/verify_desk.py
+```
+
+```text
+validation 1 3 3
+pinned 2 0 2
+held-out 0 1
+restored 3 stale rejected
+```
+
+在三个终端分别运行一行，共用一份本地数据库。`--open` 自动打开对应的私有链接。保留终端，结束时按 Ctrl+C。
+
+```shell
+python examples/harness_desk.py --db results/orders.sqlite --role builder --open
+python examples/harness_desk.py --db results/orders.sqlite --role publisher --open
+python examples/harness_desk.py --db results/orders.sqlite --role user --open
+```
+
+1. 搭建者选择“证据查单”和“允许重试一次”。试跑草稿，再提交评测。也可执行“搜索候选”，在应用预设的两个组合中比较。基线通过 1/3，两个候选分别通过 2/3、3/3。这里故意设置了超时和未经查证就作答的模型。
+2. 审批者刷新，核对得分与配置后发布。使用者提交 `Where is ORD-1001?`。新版本仍只查一次，模型请求从 2 次变为 0 次。审批者可按历史记录回退，旧提案不会重新获得批准。
+3. 搭建者导出 JSON。用导出的路径替换下一段的 `examples/verified.json`，也可以先用仓库的同一份示例。先保存锁，再按锁复跑。已有文件不会被覆盖。
+
+```shell
+python examples/run_definition.py examples/verified.json "Where is ORD-1001?" --save-lock results/orders.lock.json
+python examples/run_definition.py examples/verified.json "Where is ORD-1001?" --lock results/orders.lock.json
+```
+
+两个命令都输出 `completed 0 1 Order ORD-1001 is in transit.`。只修改选择后使用旧锁，会触发 `Harness lock mismatch`。
+
+### 在自己的产品里接入
+
+[订单应用](examples/harness_desk.py) 演示如何创建 [Releases](src/arcloom_config/releases.py)。先给出本机 SQLite 路径、可信目录、`policy` 版本、评测函数和可选的优化器白名单。`start` 只初始化空库。`run` 每次取当前锁，`lease(release=...)` 可由可信宿主为原任务指定历史代次。每个请求单独装配与释放资源。旧包不在当前环境时应在保留的版本环境中恢复。
+
+`propose` 和 `optimize` 只保存验证集判定。`Comparison` 的通过数必须严格提升，且不得有退化。`publish` 读取已保存的证据，`restore` 复核历史锁。二者都需要宿主的 `approve(receipt)` 对本次凭据明确返回 `True`，并在事务内确认父代次没有变化。审批回调应立即返回，不要在回调内重新写入同一数据库。示例把审批按钮交给单独的发布进程。模拟审批和定稿后才使用的留出题见[验收脚本](examples/verify_desk.py)。
+
+[Studio](src/arcloom_config/studio.py) 只监听 `127.0.0.1`。每个进程启动时固定角色，启动链接包含会话凭据。请勿分享链接。使用者只能运行发布版，搭建者可试跑和提案，审批者可发布和回退。`trial_control` 缺省关闭试跑。接入真实业务前，应使用独立的只读环境、可信身份和资源授权，保护数据库和安装目录。能启动本机审批进程的人能自行选择角色。当前示例不提供企业登录、分布式仲裁、任意代码隔离或副作用补偿。
 
 ## 测试与验证
 
