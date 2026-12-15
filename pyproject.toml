@@ -10,7 +10,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 description = "Versioned profile assembly and configuration locks for ArcLoom"
 readme = "README.md"
-dependencies = ["arcloom>=0.1.8,<0.2"]
+dependencies = ["arcloom>=0.1.15,<0.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
